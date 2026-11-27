@@ -73,6 +73,7 @@ mod handlers;
 mod tests;
 pub(crate) mod xdg;
 
+use std::fmt;
 use std::mem;
 use std::sync::{
     Arc, Mutex,
@@ -111,11 +112,21 @@ pub struct OutputManagerState {
 }
 
 /// Internal data of a wl_output global
-#[derive(Debug)]
 pub struct WlOutputData {
     output: Arc<Mutex<Option<Output>>>,
     active: Arc<AtomicBool>,
     identity: WeakOutput,
+    filter: Option<Box<dyn Fn(&Client) -> bool + Send + Sync>>,
+}
+
+impl fmt::Debug for WlOutputData {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("WlOutputData")
+            .field("output", &self.output)
+            .field("active", &self.active)
+            .field("identity", &self.identity)
+            .finish()
+    }
 }
 
 /// A registered output global whose bindings can be made inert without
@@ -248,6 +259,30 @@ impl Output {
     where
         D: GlobalDispatch<WlOutput, WlOutputData> + 'static,
     {
+        self.create_global_internal::<D>(display, None)
+    }
+
+    /// Create an output registration visible only to clients accepted by `filter`.
+    pub fn create_global_with_handle_and_filter<D, F>(
+        &self,
+        display: &DisplayHandle,
+        filter: F,
+    ) -> OutputGlobal
+    where
+        D: GlobalDispatch<WlOutput, WlOutputData> + 'static,
+        F: Fn(&Client) -> bool + Send + Sync + 'static,
+    {
+        self.create_global_internal::<D>(display, Some(Box::new(filter)))
+    }
+
+    fn create_global_internal<D>(
+        &self,
+        display: &DisplayHandle,
+        filter: Option<Box<dyn Fn(&Client) -> bool + Send + Sync>>,
+    ) -> OutputGlobal
+    where
+        D: GlobalDispatch<WlOutput, WlOutputData> + 'static,
+    {
         info!(output = self.name(), "Creating new wl_output");
         self.inner.0.lock().unwrap().handle = Some(display.backend_handle().downgrade());
         let output = Arc::new(Mutex::new(Some(self.clone())));
@@ -258,6 +293,7 @@ impl Output {
                 output: output.clone(),
                 active: active.clone(),
                 identity: self.downgrade(),
+                filter,
             },
         );
         OutputGlobal { id, output, active }

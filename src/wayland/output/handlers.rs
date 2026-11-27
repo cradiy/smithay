@@ -103,6 +103,10 @@ where
         drop(inner);
         state.output_bound(handle, output);
     }
+
+    fn can_view(&self, client: &Client) -> bool {
+        self.filter.as_ref().is_none_or(|filter| filter(client))
+    }
 }
 
 impl<D> Dispatch2<WlOutput, D> for OutputUserData {
