@@ -104,6 +104,12 @@ pub trait InputMethodHandler {
 
     /// Sets the parent location so the popup surface can be placed correctly
     fn parent_geometry(&self, parent: &WlSurface) -> Rectangle<i32, Logical>;
+
+    /// Called before an accepted input-method keyboard grab snapshots keymap and modifiers.
+    fn prepare_keyboard_grab(&mut self) {}
+
+    /// Called immediately after an active input-method keyboard grab is released or destroyed.
+    fn keyboard_grab_released(&mut self) {}
 }
 
 /// Extends [Seat] with input method functionality

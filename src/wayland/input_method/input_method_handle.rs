@@ -357,8 +357,11 @@ where
                 }
             }
             zwp_input_method_v2::Request::GrabKeyboard { keyboard } => {
-                let input_method = self.handle.inner.lock().unwrap();
                 let allowed = state.allow_input_method(&self.keyboard_handle);
+                if allowed {
+                    state.prepare_keyboard_grab();
+                }
+                let input_method = self.handle.inner.lock().unwrap();
                 if allowed {
                     self.keyboard_handle.set_grab(
                         state,
@@ -433,6 +436,7 @@ where
         grab.inner.lock().unwrap().grab = None;
         if ours {
             self.keyboard_handle.unset_grab(state);
+            state.keyboard_grab_released();
         }
         self.text_input_handle.leave();
     }

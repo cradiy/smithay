@@ -172,7 +172,9 @@ impl<D: SeatHandler> fmt::Debug for InputMethodKeyboardUserData<D> {
     }
 }
 
-impl<D: SeatHandler + 'static> Dispatch2<ZwpInputMethodKeyboardGrabV2, D> for InputMethodKeyboardUserData<D> {
+impl<D: SeatHandler + super::InputMethodHandler + 'static> Dispatch2<ZwpInputMethodKeyboardGrabV2, D>
+    for InputMethodKeyboardUserData<D>
+{
     fn destroyed(&self, state: &mut D, _client: ClientId, object: &ZwpInputMethodKeyboardGrabV2) {
         let mut inner = self.handle.inner.lock().unwrap();
         if !inner.grab.as_ref().is_some_and(|grab| grab.id() == object.id()) {
@@ -191,6 +193,7 @@ impl<D: SeatHandler + 'static> Dispatch2<ZwpInputMethodKeyboardGrabV2, D> for In
             .unwrap_or(false);
         if ours {
             self.keyboard_handle.unset_grab(state);
+            state.keyboard_grab_released();
         }
     }
 
