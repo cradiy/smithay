@@ -226,6 +226,7 @@ mod atoms {
             WM_DELETE_WINDOW,
             WM_CHANGE_STATE,
             _NET_WM_NAME,
+            _NET_WM_ICON,
             _NET_WM_MOVERESIZE,
             _NET_WM_PID,
             _NET_WM_WINDOW_OPACITY,

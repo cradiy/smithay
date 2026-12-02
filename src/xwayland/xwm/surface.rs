@@ -293,6 +293,7 @@ pub enum WmWindowProperty {
     Pid,
     Opacity,
     FrameExtents,
+    Icon,
     /// An unrecognized atom changed; forwarded so the compositor can react to
     /// compositor/application-specific properties.
     Other(Atom),
@@ -1107,6 +1108,38 @@ impl X11Surface {
         self.state.lock().unwrap().opacity
     }
 
+    /// Reads the `_NET_WM_ICON` property as raw 32-bit `CARDINAL` values, capped at `max_cardinals`.
+    ///
+    /// Returns `Ok(None)` if the window is no longer alive, the property is absent, or its
+    /// type/format is not 32-bit `CARDINAL`.
+    pub fn read_net_wm_icon(&self, max_cardinals: u32) -> Result<Option<Vec<u32>>, ConnectionError> {
+        if !self.alive() || max_cardinals == 0 {
+            return Ok(None);
+        }
+        let Some(conn) = self.conn.upgrade() else {
+            return Ok(None);
+        };
+        let reply = match conn
+            .get_property(
+                false,
+                self.window,
+                self.atoms._NET_WM_ICON,
+                AtomEnum::CARDINAL,
+                0,
+                max_cardinals,
+            )?
+            .reply_unchecked()
+        {
+            Ok(Some(reply)) => reply,
+            Ok(None) | Err(ConnectionError::ParseError(_)) => return Ok(None),
+            Err(err) => return Err(err),
+        };
+        if reply.type_ != AtomEnum::CARDINAL.into() || reply.format != 32 {
+            return Ok(None);
+        }
+        Ok(reply.value32().map(|iter| iter.collect()))
+    }
+
     /// Returns if the window is a modal dialog.
     ///
     /// Corresponds to the `_NET_WM_STATE_MODAL` state of the underlying X11 window.
@@ -1614,6 +1647,7 @@ impl X11Surface {
                 self.update_toolkit_frame_extents()?;
                 Ok(Some(WmWindowProperty::FrameExtents))
             }
+            atom if atom == self.atoms._NET_WM_ICON => Ok(Some(WmWindowProperty::Icon)),
 
             _ => Ok(Some(WmWindowProperty::Other(atom))),
         }
